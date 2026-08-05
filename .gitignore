@@ -1,0 +1,45 @@
+# Browser brainstorming and isolated-worktree state
+/.superpowers/
+/.worktrees/
+
+# Large source and generated map data
+/exported_map/
+/project/
+/firmware/
+/tmp/
+/logs/
+/RUN_LOG/
+/output/
+/odin_diagnostics/
+/haitian2.bin
+
+# ROS/Catkin runtime and generated data
+/odin_ws_0.13.1/build/
+/odin_ws_0.13.1/devel/
+/odin_ws_0.13.1/install/
+/odin_ws_0.13.1/log/
+/odin_ws_0.13.1/logs/
+/odin_ws_0.13.1/maps/
+/odin_ws_0.13.1/runtime/
+/odin_ws_0.13.1/diagnostics/
+/odin_ws_0.13.1/tools/
+/odin_ws_0.13.1/*.bag
+
+# The driver is already an independent Git repository
+/odin_ws_0.13.1/src/odin_ros_driver/
+
+# Binary artifacts
+*.bag
+*.bag.active
+*.bin
+*.ply
+*.pcd
+*.tar.gz
+*.zip
+*.deb
+
+# Python/editor noise
+__pycache__/
+*.pyc
+*.swp
+*~
