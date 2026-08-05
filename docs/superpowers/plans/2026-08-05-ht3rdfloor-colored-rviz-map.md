@@ -261,7 +261,7 @@ def test_ht3rdfloor_true_color_export_reuses_existing_pipeline(self):
     self.assertNotIn("MANIFOLD_ht3floor-20260731-144411.lx", text)
     self.assertIn("map_to_ply_amd64", text)
     self.assertIn("export_colored_rviz_map.py", text)
-    self.assertIn('VOXEL_SIZE="${1:-0.25}"', text)
+    self.assertIn('VOXEL_SIZE="${1:-0.020}"', text)
     self.assertIn("--crop-margin 0.5", text)
     self.assertIn("ht3rdfloor_colored_full.ply", text)
     self.assertIn("ht3rdfloor_colored_rviz.pcd", text)
@@ -308,13 +308,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-VOXEL_SIZE="${1:-0.25}"
+VOXEL_SIZE="${1:-0.020}"
 COLOR_CACHE="$ROOT/project/ht3floor-20260731-144411/c.bin"
 REFERENCE_PLY="$WS/maps/ht3rdfloor.ply"
 FULL_PLY="$ROOT/exported_map/ht3rdfloor_colored_full.ply"
 FULL_PLY_TMP="$FULL_PLY.tmp"
 RVIZ_PCD="$ROOT/exported_map/ht3rdfloor_colored_rviz.pcd"
-RVIZ_PCD_TMP="$RVIZ_PCD.tmp"
+RVIZ_PCD_TMP="${RVIZ_PCD%.pcd}.tmp.pcd"
 CONVERTER="$WS/tools/map_to_ply_amd64"
 
 test -x "$CONVERTER"
@@ -343,7 +343,7 @@ docker run --rm \
     python3 scripts/export_colored_rviz_map.py \\
       --source-ply /exported_map/ht3rdfloor_colored_full.ply.tmp \\
       --reference-ply /ws/maps/ht3rdfloor.ply \\
-      --output-pcd /exported_map/ht3rdfloor_colored_rviz.pcd.tmp \\
+      --output-pcd /exported_map/ht3rdfloor_colored_rviz.tmp.pcd \\
       --voxel-size '$VOXEL_SIZE' \\
       --crop-margin 0.5
   "
@@ -359,7 +359,7 @@ from pathlib import Path
 import numpy as np
 from scripts.colored_map_tools import load_point_cloud
 
-path = Path("/exported_map/ht3rdfloor_colored_rviz.pcd.tmp")
+path = Path("/exported_map/ht3rdfloor_colored_rviz.tmp.pcd")
 cloud = load_point_cloud(path)
 if cloud.field_names != ("x", "y", "z", "rgb"):
     raise SystemExit("unexpected PCD fields: %r" % (cloud.field_names,))
@@ -499,7 +499,7 @@ sha256sum \
 
 Expected: the algorithm BIN hash remains `2976589d251d24c31b129fc038f1f0dc6598c7f3751e5c829fb825700c0cbd48`.
 
-- [ ] **Step 2: Run the existing pipeline at 0.25 m**
+- [ ] **Step 2: Run the initial existing-pipeline trial at 0.25 m**
 
 Run:
 
@@ -510,9 +510,17 @@ Run:
 
 Expected: the official converter creates a binary XYZRGB PLY and the existing Python exporter creates a binary XYZRGB PCD.
 
-- [ ] **Step 3: Adjust only the PCD voxel size if needed**
+- [ ] **Step 3: Select and record the accepted PCD voxel size**
 
-Read `validated_points` from the log. If it is below 400,000, rerun with `0.20`, then `0.15`, then `0.10` until the result reaches 400,000 or the 0.10 m output is accepted as the most detailed practical result. If it exceeds 1,000,000, rerun with `0.30`.
+The initial `0.25 m` trial was too sparse for useful arrow placement. Further
+numeric and visual QA selected `0.020 m`, yielding 421,488 points. Regenerate
+the accepted artifact with no positional argument so the wrapper's default is
+also exercised:
+
+```bash
+./odin_ws_0.13.1/scripts/export_ht3rdfloor_colored_map.sh \
+  | tee /tmp/ht3rdfloor_colored_export.log
+```
 
 Do not change the crop margin, coordinate frame, converter format, source cache,
 or reference PLY. Do not apply translation, rotation, scaling, projection, or

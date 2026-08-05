@@ -66,10 +66,12 @@ Create:
    with the same `0.5 m` margin, reject invalid points, and preserve RGB during
    voxel downsampling.
 
-3. Start with the same `0.25 m` voxel size used by the existing
-   `yinhe_square` export launcher. If the accepted point count is outside the
-   established 400,000 to 1,000,000 range, adjust only the voxel size and rerun
-   the lightweight PCD export. Do not reconvert or modify the source caches.
+3. The initial trial used the same `0.25 m` voxel size as the existing
+   `yinhe_square` export launcher. Numeric and visual QA selected `0.020 m`,
+   producing 421,488 points while retaining useful indoor structure and true
+   color. The ht3rdfloor wrapper therefore defaults to `0.020 m`; callers may
+   still pass an explicit voxel size. Do not change the crop margin or modify
+   the source caches.
 
 4. Atomically rename validated temporary files to the final output names. A
    failed conversion or validation must leave the algorithm BIN, geometry PLY,

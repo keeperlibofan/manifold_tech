@@ -9,9 +9,8 @@ from pathlib import Path
 import yaml
 
 
-SCRIPT = Path(
-    "/home/libofan/repository/manifoldtech/odin_ws_0.13.1/scripts/apply_initialpose.py"
-)
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "odin_ws_0.13.1" / "scripts" / "apply_initialpose.py"
 
 
 class ApplyInitialPoseTest(unittest.TestCase):

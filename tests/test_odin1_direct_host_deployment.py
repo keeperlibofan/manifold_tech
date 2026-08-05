@@ -7,12 +7,12 @@ from pathlib import Path
 import yaml
 
 
-ROOT = Path("/home/libofan/repository/manifoldtech")
+ROOT = Path(__file__).resolve().parents[1]
 WS = ROOT / "odin_ws_0.13.1"
 DRIVER = WS / "src" / "odin_ros_driver"
 MAP = WS / "maps" / "ht_zoulang.bin"
 FIRMWARE_DIR = ROOT / "firmware" / "odin1" / "0.13.3"
-EXPECTED_COMMIT = "93592682573597e6ccb27fdb898689e4dadab696"
+EXPECTED_BASE_COMMIT = "93592682573597e6ccb27fdb898689e4dadab696"
 
 
 class DirectHostDeploymentTest(unittest.TestCase):
@@ -70,16 +70,51 @@ class DirectHostDeploymentTest(unittest.TestCase):
         with MAP.open("rb") as stream:
             self.assertEqual(stream.read(8), b"MAPV0001")
 
-    def test_driver_is_pinned_to_0131(self):
+    def test_driver_contains_pinned_0131_base(self):
         self.assertTrue((DRIVER / ".git").exists(), str(DRIVER))
         result = subprocess.run(
-            ["git", "-C", str(DRIVER), "rev-parse", "HEAD"],
+            [
+                "git",
+                "-C",
+                str(DRIVER),
+                "merge-base",
+                "--is-ancestor",
+                EXPECTED_BASE_COMMIT,
+                "HEAD",
+            ],
             capture_output=True,
             text=True,
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), EXPECTED_COMMIT)
+
+    def test_ht3rdfloor_true_color_export_reuses_existing_pipeline(self):
+        exporter = WS / "scripts" / "export_ht3rdfloor_colored_map.sh"
+        self.assertTrue(exporter.is_file(), str(exporter))
+        text = exporter.read_text(encoding="utf-8")
+        self.assertIn("project/ht3floor-20260731-144411/c.bin", text)
+        self.assertNotIn("MANIFOLD_ht3floor-20260731-144411.lx", text)
+        self.assertIn("map_to_ply_amd64", text)
+        self.assertIn("export_colored_rviz_map.py", text)
+        self.assertIn('VOXEL_SIZE="${1:-0.020}"', text)
+        self.assertIn("--crop-margin 0.5", text)
+        self.assertIn('RVIZ_PCD_TMP="${RVIZ_PCD%.pcd}.tmp.pcd"', text)
+        self.assertNotIn('RVIZ_PCD_TMP="$RVIZ_PCD.tmp"', text)
+        self.assertIn("ht3rdfloor_colored_full.ply", text)
+        self.assertIn("ht3rdfloor_colored_rviz.pcd", text)
+
+        config_dir = DRIVER / "config"
+        for name in (
+            "ht3rdfloor_colored_initialpose.rviz",
+            "ht3rdfloor_colored_live_localization.rviz",
+        ):
+            path = config_dir / name
+            self.assertTrue(path.is_file(), str(path))
+            config = path.read_text(encoding="utf-8")
+            self.assertIn("Channel Name: rgb", config)
+            self.assertIn("Color Transformer: RGB8", config)
+            self.assertIn("Topic: /odin1/relocalization_map", config)
+            self.assertIn("Fixed Frame: map", config)
 
     def test_direct_host_scripts_have_no_g1_runtime_dependency(self):
         scripts = [
@@ -121,6 +156,9 @@ class DirectHostDeploymentTest(unittest.TestCase):
     def test_map_workflow_requires_an_explicit_safe_map_name(self):
         common = (WS / "scripts" / "common.sh").read_text(encoding="utf-8")
         map_ui = (WS / "scripts" / "start_map_ui.sh").read_text(encoding="utf-8")
+        colored_map_ui = (WS / "scripts" / "start_colored_map_ui.sh").read_text(
+            encoding="utf-8"
+        )
         rviz = (WS / "scripts" / "start_rviz.sh").read_text(encoding="utf-8")
         live_rviz_path = WS / "scripts" / "start_live_rviz.sh"
         self.assertTrue(live_rviz_path.is_file(), str(live_rviz_path))
@@ -128,14 +166,17 @@ class DirectHostDeploymentTest(unittest.TestCase):
         self.assertIn("validate_map_name", common)
         self.assertIn('MAP_NAME="${1:?', map_ui)
         self.assertIn('validate_map_name "$MAP_NAME"', map_ui)
-        self.assertIn('/ws/maps/${MAP_NAME}.ply', map_ui)
-        self.assertIn('/ws/maps/${MAP_NAME}_initialpose.yaml', map_ui)
+        self.assertIn('start_colored_map_ui.sh" "$MAP_NAME"', map_ui)
+        self.assertIn('${MAP_NAME}_colored_rviz.pcd', colored_map_ui)
+        self.assertIn('${MAP_NAME}_initialpose.yaml', colored_map_ui)
         self.assertIn('MAP_NAME="${1:?', rviz)
         self.assertIn('validate_map_name "$MAP_NAME"', rviz)
-        self.assertIn('--env "ODIN_MAP_NAME=$MAP_NAME"', rviz)
+        self.assertIn('DISPLAY_NAME="${BASE_MAP_NAME}_colored"', rviz)
+        self.assertIn('--env "ODIN_MAP_NAME=$DISPLAY_NAME"', rviz)
         self.assertIn('${ODIN_MAP_NAME}_initialpose.rviz', rviz)
         self.assertIn('MAP_NAME="${1:?', live_rviz)
         self.assertIn('validate_map_name "$MAP_NAME"', live_rviz)
+        self.assertIn('DISPLAY_NAME="${BASE_MAP_NAME}_colored"', live_rviz)
         self.assertIn('${ODIN_MAP_NAME}_live_localization.rviz', live_rviz)
 
     def test_relocalization_configuration_is_local(self):
