@@ -48,16 +48,30 @@ def replace_yaml_value(text: str, key: str, value: str) -> str:
     return updated
 
 
-def update_config_text(text: str, pose: list[float], map_name: str) -> str:
+def update_config_text(
+    text: str,
+    pose: list[float],
+    map_name: str,
+    runtime_map_dir: Path = Path("/ws/maps"),
+) -> str:
     map_name = validate_map_name(map_name)
+    runtime_map_dir = Path(runtime_map_dir)
+    if not runtime_map_dir.is_absolute():
+        raise ValueError("runtime_map_dir must be an absolute path")
     text = replace_yaml_value(text, "custom_map_mode", "2")
     text = replace_yaml_value(text, "custom_init_pos", json.dumps(pose))
     text = replace_yaml_value(text, "custom_init_pose_search_radius", "4.0")
     text = replace_yaml_value(text, "custom_init_pose_max_rot_deg", "45.0")
     text = replace_yaml_value(
-        text, "relocalization_map_abs_path", f'"/ws/maps/{map_name}.bin"'
+        text,
+        "relocalization_map_abs_path",
+        json.dumps(str(runtime_map_dir / f"{map_name}.bin")),
     )
-    text = replace_yaml_value(text, "mapping_result_dest_dir", '"/ws/maps"')
+    text = replace_yaml_value(
+        text,
+        "mapping_result_dest_dir",
+        json.dumps(str(runtime_map_dir)),
+    )
     return text
 
 
@@ -74,13 +88,23 @@ def main() -> None:
         type=Path,
         default=DEFAULT_WS / "src" / "odin_ros_driver" / "config" / "control_command.yaml",
     )
+    parser.add_argument(
+        "--runtime-map-dir",
+        type=Path,
+        default=Path("/ws/maps"),
+    )
     args = parser.parse_args()
 
     map_name = validate_map_name(args.map_name)
     pose_path = args.pose or DEFAULT_WS / "maps" / f"{map_name}_initialpose.yaml"
     pose = load_pose(pose_path)
     source = args.config.read_text(encoding="utf-8")
-    updated = update_config_text(source, pose, map_name)
+    updated = update_config_text(
+        source,
+        pose,
+        map_name,
+        runtime_map_dir=args.runtime_map_dir,
+    )
     backup = args.config.with_suffix(
         args.config.suffix + ".bak_" + dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     )
